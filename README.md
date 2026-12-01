@@ -1,5 +1,7 @@
 # Signal Notes — Chapter 1
 
+[**Open the live study website →**](https://signal-notes-chapter-one.vercel.app)
+
 A personal study companion for **Principles of Electronic Communication Systems**, Louis E. Frenzel Jr., fourth edition (2016).
 
 - All 65 end-of-chapter questions, with original concise answers.
