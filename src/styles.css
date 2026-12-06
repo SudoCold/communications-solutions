@@ -17,6 +17,51 @@
   --serif: "Libre Caslon Display", Georgia, serif;
   --sidebar-width: 266px;
 }
+.chapter-switcher {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 24px;
+}
+.chapter-switcher-label {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  margin-inline-end: 8px;
+}
+.chapter-switcher a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chapter-switcher a:hover {
+  background: #e9ecdf;
+}
+.chapter-switcher a[aria-current="page"] {
+  color: #344231;
+  background: #e3e6d9;
+  border-color: #acb59d;
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  .chapter-switcher {
+    padding-top: 10px;
+  }
+  .chapter-switcher-label {
+    display: none;
+  }
+  .chapter-switcher a {
+    flex: 1;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -946,21 +991,6 @@ h1 em {
   font-size: 11px;
   color: var(--muted);
 }
-.load-more {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  border: 1px solid #ccd1c0;
-  border-radius: 5px;
-  background: transparent;
-  padding: 11px 14px;
-  color: #4f6041;
-  font-size: 11px;
-  min-height: 40px;
-}
-.load-more:hover {
-  background: #eaeee2;
-}
 .end-note {
   display: flex;
   align-items: center;
@@ -1813,7 +1843,6 @@ h1 em {
   .page-footer,
   .save-button,
   .review-button,
-  .load-more,
   .hide-all,
   .next-collection {
     display: none !important;

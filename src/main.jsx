@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   Activity,
   ArrowDown,
-  ArrowLeft,
   ArrowRight,
   Bookmark,
   BookOpen,
@@ -21,10 +20,16 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { items, questions, problems, topics } from "./data";
+import { chapters } from "./chapters";
 import "./styles.css";
 
-const STORAGE_KEY = "signal-notes-ch1-v1";
+const chapterNumber = Number(
+  new URLSearchParams(window.location.search).get("chapter"),
+);
+const chapter =
+  chapters.find((item) => item.number === chapterNumber) || chapters[0];
+const { items, questions, problems, topics } = chapter;
+const STORAGE_KEY = chapter.storageKey;
 function loadProgress() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -206,7 +211,8 @@ function StudyCard({
             )}
             <div className="answer-footer">
               <span>
-                <Icon as={BookOpen} size={14} /> Chapter 1 · {label}
+                <Icon as={BookOpen} size={14} /> Chapter {chapter.number} ·{" "}
+                {label}
               </span>
               <button
                 className={`review-button ${reviewed ? "checked" : ""}`}
@@ -230,7 +236,6 @@ function App() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(false);
-  const [limit, setLimit] = useState(10);
   const [opened, setOpened] = useState({});
   const [progress, setProgress] = useState(loadProgress);
   const [storageError, setStorageError] = useState(false);
@@ -239,6 +244,9 @@ function App() {
   const resetRef = useRef(null);
   const pendingScroll = useRef(null);
   const initialHash = useRef(window.location.hash);
+  useEffect(() => {
+    document.title = `Chapter ${chapter.number} · Signal Notes`;
+  }, []);
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -255,7 +263,7 @@ function App() {
       const hash = window.location.hash.slice(1);
       const target = items.find((item) => item.id === hash);
       setOpened({});
-      setLimit(target ? 70 : 10);
+
       setView(getView());
       setQuery("");
       setTopic("all");
@@ -314,7 +322,6 @@ function App() {
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
   );
-  const visible = filtered.slice(0, limit);
   const count = progress.reviewed.length;
   const percent = Math.round((count / items.length) * 100);
   const viewTitle =
@@ -328,7 +335,6 @@ function App() {
     setQuery("");
     setTopic("all");
     setOnlyUnreviewed(false);
-    setLimit(10);
   }
 
   return (
@@ -356,14 +362,10 @@ function App() {
           </div>
           <div className="edition">Louis E. Frenzel Jr. · 4th edition</div>
           <div className="chapter-nav">
-            <span className="chapter-index">01</span>
+            <span className="chapter-index">{chapter.label}</span>
             <div>
-              <strong>
-                Introduction to Electronic
-                <br />
-                Communication
-              </strong>
-              <span>CHAPTER ONE</span>
+              <strong>{chapter.title}</strong>
+              <span>CHAPTER {chapter.number === 1 ? "ONE" : "TWO"}</span>
             </div>
           </div>
           <nav aria-label="Study sections" className="section-nav">
@@ -373,7 +375,7 @@ function App() {
             >
               <Icon as={BookOpen} />
               <span>Questions</span>
-              <span className="nav-count">65</span>
+              <span className="nav-count">{questions.length}</span>
             </a>
             <a
               href="#problems"
@@ -381,7 +383,9 @@ function App() {
             >
               <Icon as={Sparkles} />
               <span>Problems</span>
-              <span className="nav-count">03</span>
+              <span className="nav-count">
+                {String(problems.length).padStart(2, "0")}
+              </span>
             </a>
             <a
               href="#saved"
@@ -409,10 +413,12 @@ function App() {
           <progress
             aria-label="Chapter items reviewed"
             value={count}
-            max={68}
+            max={items.length}
           />
           <div className="progress-caption">
-            <span>{count} of 68 reviewed</span>
+            <span>
+              {count} of {items.length} reviewed
+            </span>
             <button
               className="reset-button"
               aria-label="Reset reviewed progress"
@@ -443,7 +449,7 @@ function App() {
           <div className="breadcrumb">
             <span>Study companion</span>
             <ChevronRight size={13} aria-hidden="true" />
-            <strong>Chapter 01</strong>
+            <strong>Chapter {chapter.label}</strong>
           </div>
           <span className="self-paced">
             <span />
@@ -451,16 +457,32 @@ function App() {
           </span>
         </header>
         <main>
+          <nav className="chapter-switcher" aria-label="Chapters">
+            <span className="chapter-switcher-label">YOUR CHAPTERS</span>
+            {chapters.map((entry) => (
+              <a
+                key={entry.number}
+                href={`?chapter=${entry.number}`}
+                aria-current={
+                  chapter.number === entry.number ? "page" : undefined
+                }
+              >
+                <BookOpen size={15} aria-hidden="true" />
+                Chapter {entry.number}
+              </a>
+            ))}
+          </nav>
           <section className="hero">
             <div className="hero-copy">
               <div className="eyebrow">
                 <span />
-                CHAPTER 01 <span className="eyebrow-rule" /> THE FUNDAMENTALS
+                CHAPTER {chapter.label} <span className="eyebrow-rule" />{" "}
+                {chapter.eyebrow}
               </div>
               <h1 id="main-heading" tabIndex={-1}>
-                Introduction to
+                {chapter.heading[0]}
                 <br />
-                <em>Electronic Communication.</em>
+                <em>{chapter.heading[1]}</em>
               </h1>
               <p>
                 A clearer understanding starts with a little practice.
@@ -477,16 +499,17 @@ function App() {
               </span>
               <SignalArt />
               <span className="diagram-caption">
-                THE CHAPTER 01 COLLECTION <span>↗</span>
+                THE CHAPTER {chapter.label} COLLECTION <span>↗</span>
               </span>
             </div>
           </section>
           <div className="chapter-stats">
             <span>
-              <strong>65</strong> review questions
+              <strong>{questions.length}</strong> review questions
             </span>
             <span>
-              <strong>03</strong> worked problems
+              <strong>{String(problems.length).padStart(2, "0")}</strong> worked
+              problems
             </span>
             <span className="hidden-stat">
               <Icon as={EyeOff} size={16} />
@@ -505,7 +528,8 @@ function App() {
                 </h2>
               </div>
               <span className="source-note">
-                FROM THE END OF CHAPTER 1 <span>pp. 28–29</span>
+                FROM THE END OF CHAPTER {chapter.number}{" "}
+                <span>pp. {chapter.pages}</span>
               </span>
             </div>
             <div className="study-toolbar">
@@ -515,8 +539,8 @@ function App() {
                 aria-label="Choose study collection"
               >
                 {[
-                  ["questions", "Questions", 65],
-                  ["problems", "Problems", 3],
+                  ["questions", "Questions", questions.length],
+                  ["problems", "Problems", problems.length],
                   ["saved", "Saved", progress.saved.length],
                 ].map(([key, label, total]) => (
                   <button
@@ -553,7 +577,6 @@ function App() {
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value);
-                    setLimit(10);
                   }}
                 />
                 {query && (
@@ -579,7 +602,6 @@ function App() {
                   value={topic}
                   onChange={(event) => {
                     setTopic(event.target.value);
-                    setLimit(10);
                   }}
                 >
                   <option value="all">All topics</option>
@@ -606,14 +628,13 @@ function App() {
                   checked={onlyUnreviewed}
                   onChange={(event) => {
                     setOnlyUnreviewed(event.target.checked);
-                    setLimit(10);
                   }}
                 />
                 Still to review
               </label>
             </div>
             <div className="cards">
-              {visible.map((item) => (
+              {filtered.map((item) => (
                 <StudyCard
                   key={item.id}
                   item={item}
@@ -661,30 +682,20 @@ function App() {
             {filtered.length > 0 && (
               <div className="list-bottom">
                 <span>
-                  Showing {visible.length} of {filtered.length}{" "}
+                  Showing all {filtered.length}{" "}
                   {view === "problems"
                     ? "problems"
                     : view === "saved"
                       ? "saved items"
                       : "questions"}
                 </span>
-                {limit < filtered.length ? (
-                  <button
-                    className="load-more"
-                    onClick={() => setLimit((previous) => previous + 10)}
-                  >
-                    Show {Math.min(10, filtered.length - limit)} more
-                    <Icon as={ArrowDown} size={15} />
-                  </button>
-                ) : (
-                  <span className="end-note">
-                    <Icon as={Check} size={15} />
-                    You’ve reached the end of this collection.
-                  </span>
-                )}
+                <span className="end-note">
+                  <Icon as={Check} size={15} />
+                  You’ve reached the end of this collection.
+                </span>
               </div>
             )}
-            {view === "questions" && !hasFilters && limit >= 65 && (
+            {view === "questions" && !hasFilters && (
               <button
                 className="next-collection"
                 onClick={() => navigate("problems")}
@@ -733,15 +744,18 @@ function App() {
           E. Frenzel Jr., fourth edition, McGraw-Hill Education (2016).
         </p>
         <p>
-          Includes Questions 1–65 on printed pages 28–29 and Problems 1–3 on
-          page 29 (PDF pages 43–44). Answers are original study explanations,
-          not an official publisher answer key. Numerical solutions assume
-          free-space propagation with c ≈ 3.00 × 10⁸ m/s.
+          Chapter 1 includes Questions 1–65 and Problems 1–3 on printed pages
+          28–29 (PDF pages 43–44). Chapter 2 includes Questions 1–16 and
+          Problems 1–25 on printed pages 90–91 (PDF pages 105–106). Answers are
+          original study explanations, not an official publisher answer key.
         </p>
         <p>
-          Frequency ranges and terminology follow this edition where noted. The
-          Chapter 1 lecture, earlier certification activity, critical-thinking
-          exercises, and other chapters are excluded.
+          Each chapter has its own page, bookmarks, and review progress. All
+          questions and problems appear immediately; answers remain hidden until
+          revealed. Chapter 1 wavelength calculations use c ≈ 3.00 × 10⁸ m/s;
+          Chapter 2 solutions state circuit and waveform assumptions where
+          needed. Lectures, online activities, critical-thinking exercises, and
+          Chapters 3 onward are excluded.
         </p>
         <div className="privacy-note">
           <Icon as={ShieldCheck} size={22} />
@@ -759,7 +773,8 @@ function App() {
       >
         <h2 id="reset-title">Start a fresh review?</h2>
         <p>
-          This clears your reviewed marks for all 68 items. Your saved bookmarks
+          This clears your reviewed marks for all {items.length} items in
+          Chapter {chapter.number}. Your bookmarks and other chapter’s progress
           will stay in place.
         </p>
         <form method="dialog" className="dialog-actions">

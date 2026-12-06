@@ -26,8 +26,10 @@ try {
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
   assert.equal(await page.locator(".answer-content").count(), 0);
-  while (await page.getByRole("button", { name: /Show \d+ more/ }).count())
-    await page.getByRole("button", { name: /Show \d+ more/ }).click();
+  assert.equal(
+    await page.getByRole("button", { name: /Show \d+ more/ }).count(),
+    0,
+  );
   assert.equal(await page.locator(".study-card").count(), 65);
   assert.equal(await page.locator(".answer-content").count(), 0);
   check("All 65 review questions load with answers hidden.");
@@ -141,6 +143,123 @@ try {
   assert.equal(await page.getByRole("dialog").count(), 0);
   check("Source dialog opens and dismisses with Escape.");
 
+  // Chapter 1 keeps its legacy storage key; the second chapter has a separate page and key.
+  await page.locator("#q-1 .reveal-button").click();
+  await page.locator("#q-1 .save-button").click();
+  await page.locator("#q-1 .review-button").click();
+  await page.getByRole("link", { name: "Chapter 2", exact: true }).click();
+  await page
+    .getByRole("heading", {
+      level: 1,
+      name: /Electronic Fundamentals for Communications/,
+    })
+    .waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("chapter"), "2");
+  assert.equal(await page.locator(".study-card").count(), 16);
+  assert.equal(await page.locator("#q-65").count(), 0);
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  assert.equal(
+    await page.getByRole("button", { name: /Show \d+ more/ }).count(),
+    0,
+  );
+  assert.match(await page.locator(".progress-caption").innerText(), /0 of 41/);
+  assert.equal(await page.title(), "Chapter 2 · Signal Notes");
+  await page.locator("#q-1 .reveal-button").focus();
+  await page.keyboard.press("Space");
+  assert.match(
+    await page.locator("#answer-q-1").innerText(),
+    /decreases as frequency increases/,
+  );
+  await page.locator("#q-1 .save-button").click();
+  await page.locator("#q-1 .review-button").click();
+  await page.reload();
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  assert.match(await page.locator(".progress-caption").innerText(), /1 of 41/);
+  await page.getByRole("button", { name: "Problems 25", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "Work through the problems." })
+    .waitFor();
+  assert.equal(await page.locator(".study-card").count(), 25);
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  assert.equal(
+    await page.getByRole("button", { name: /Show \d+ more/ }).count(),
+    0,
+  );
+  for (let n = 1; n <= 25; n++)
+    await page.locator(`#p-${n} .reveal-button`).click();
+  assert.equal(await page.locator(".answer-content").count(), 25);
+  const expected = {
+    1: "50,000",
+    2: "0.6071",
+    3: "30,357",
+    4: "277.2 mV",
+    5: "0.4074",
+    6: "93.98",
+    7: "13.98",
+    8: "189.7 kW",
+    9: "36.99 dBm",
+    10: "+13 dB",
+    11: "11.37 Ω",
+    12: "7.074 pF",
+    13: "4.524 kΩ",
+    14: "23.87 MHz",
+    15: "23.90",
+    16: "45.75 MHz",
+    17: "0.9772 μH",
+    18: "67.52 kHz",
+    19: "2.4 MHz",
+    20: "3.182 mV",
+    21: "111.1",
+    22: "389.6 kΩ",
+    23: "1.59155",
+    24: "43.75 MHz",
+    25: "14.58 ns",
+  };
+  for (const [number, value] of Object.entries(expected)) {
+    assert.ok(
+      (await page.locator(`#p-${number} .answer-text`).innerText()).includes(
+        value,
+      ),
+      `Incorrect result in Chapter 2 Problem ${number}`,
+    );
+    assert.ok(
+      (await page.locator(`#p-${number} .solution-steps li`).count()) > 0,
+    );
+  }
+  await page.getByRole("button", { name: "Hide answers", exact: true }).click();
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  check(
+    "Chapter 2 has all 16 questions and 25 worked problems, with no pagination.",
+  );
+  await page.goto(`${base}/?chapter=2#p-23`);
+  await page.locator("#p-23").waitFor();
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  await page.locator("#p-23 .reveal-button").click();
+  assert.match(
+    await page.locator("#p-23 .answer-text").innerText(),
+    /− 0.79577/,
+  );
+  await page.getByRole("link", { name: "Chapter 1", exact: true }).click();
+  await page
+    .getByRole("heading", {
+      level: 1,
+      name: /Introduction to Electronic Communication/,
+    })
+    .waitFor();
+  assert.match(await page.locator(".progress-caption").innerText(), /1 of 68/);
+  assert.equal(
+    await page.locator("#q-1 .save-button").getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.goBack();
+  await page.locator("#p-23").waitFor();
+  assert.match(await page.locator(".progress-caption").innerText(), /1 of 41/);
+  assert.equal(await page.locator(".answer-content").count(), 0);
+  check(
+    "Chapter pages, deep links, browser Back, and independent progress work.",
+  );
+  await page.goto(base);
+
   const audits = [];
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 375 ? 850 : 1100 });
@@ -164,20 +283,65 @@ try {
   }
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const hash of ['q-2', 'q-27', 'problems']) {
+    for (const hash of ["q-2", "q-27", "problems"]) {
       await page.goto(`${base}/#${hash}`);
-      if (hash === 'problems') {
-        await page.locator('#p-1 .reveal-button').click();
-        await page.locator('#p-2 .reveal-button').click();
-        await page.locator('#p-3 .reveal-button').click();
+      if (hash === "problems") {
+        await page.locator("#p-1 .reveal-button").click();
+        await page.locator("#p-2 .reveal-button").click();
+        await page.locator("#p-3 .reveal-button").click();
       } else {
         await page.locator(`#${hash} .reveal-button`).click();
       }
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `expanded overflow at ${width}/${hash}`);
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `expanded overflow at ${width}/${hash}`,
+      );
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze();
       audits.push({ width, scenario: hash, violations: result.violations });
-      if (hash === 'problems') await page.screenshot({ path: `test-results/solutions-${width}.png`, fullPage: true });
+      if (hash === "problems")
+        await page.screenshot({
+          path: `test-results/solutions-${width}.png`,
+          fullPage: true,
+        });
     }
+  }
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`${base}/?chapter=2`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `Chapter 2 overflow at ${width}`,
+    );
+    const hiddenAudit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    audits.push({ width, chapter: 2, violations: hiddenAudit.violations });
+    if (width === 375 || width === 1440)
+      await page.screenshot({ path: `test-results/chapter2-${width}.png` });
+    await page.goto(`${base}/?chapter=2#problems`);
+    await page.locator("#p-23 .reveal-button").click();
+    const solutionAudit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    audits.push({
+      width,
+      chapter: 2,
+      scenario: "fourier-solution",
+      violations: solutionAudit.violations,
+    });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `Chapter 2 solution overflow at ${width}`,
+    );
   }
   await page.goto(base);
   await writeFile(
